@@ -1,6 +1,6 @@
 from django.contrib.auth.models import User
-from graphene import ObjectType, Mutation, List, Field, ID, String, Decimal, Boolean
 from graphene_django import DjangoObjectType
+import graphene
 
 from .models import Product
 
@@ -14,13 +14,20 @@ class ProductType(DjangoObjectType):
         model = Product
         fields = ["id", "name", "description", "price", "is_available", "user"]
 
-class CreateProductMutation(Mutation):
-    class Arguments:
-        name = String(required=True)
-        price = Decimal(required=True)
-        description = String()
+class ProductUpdateInput(graphene.InputObjectType):
+    id = graphene.ID(required=True)
+    name = graphene.String()
+    price = graphene.Decimal()
+    description = graphene.String()
+    is_available = graphene.Boolean()
 
-    product = Field(ProductType)
+class CreateProductMutation(graphene.Mutation):
+    class Arguments:
+        name = graphene.String(required=True)
+        price = graphene.Decimal(required=True)
+        description = graphene.String()
+
+    product = graphene.Field(ProductType)
 
     def mutate(self, info, name, price, description=None):
         user = info.context.user
@@ -38,43 +45,39 @@ class CreateProductMutation(Mutation):
         new_product.save()
         return CreateProductMutation(product=new_product)
 
-class UpdateProductMutation(Mutation):
+class UpdateProductMutation(graphene.Mutation):
     class Arguments:
-        id = ID(required=True)
-        name = String()
-        description = String()
-        price = Decimal()
-        is_available = Boolean()
+        input = ProductUpdateInput(required=True)
 
-    product = Field(ProductType)
-    ok = Boolean()
+    product = graphene.Field(ProductType)
+    ok = graphene.Boolean()
 
-    def mutate(self, info, id, name=None, description=None, price=None, is_available=None):
+    def mutate(self, info, input):
         try:
-            product_instance = Product.objects.get(pk=id)
+            product_instance = Product.objects.get(pk=input.id)
 
             if product_instance.user != info.context.user:
                 raise Exception("This product doesn't belong to you, and you can't change it.")
         except Product.DoesNotExist:
             return UpdateProductMutation(ok=False, product=None)
 
-        if name is not None:
-            product_instance.name = name
-        if description is not None:
-            product_instance.description = description
-        if price is not None:
-            product_instance.price = price
-        if is_available is not None:
-            product_instance.is_available = is_available
+        if input.name is not None:
+            product_instance.name = input.name
+        if input.description is not None:
+            product_instance.description = input.description
+        if input.price is not None:
+            product_instance.price = input.price
+        if input.is_available is not None:
+            product_instance.is_available = input.is_available
 
         product_instance.save()
         return UpdateProductMutation(ok=True, product=product_instance)
 
-class DeleteProductMutation(Mutation):
+class DeleteProductMutation(graphene.Mutation):
     class Arguments:
-        id = ID(required=True)
+        id = graphene.ID(required=True)
 
-    ok = Boolean()
+    ok = graphene.Boolean()
 
     def mutate(self, info, id):
         try:
@@ -84,13 +87,13 @@ class DeleteProductMutation(Mutation):
         except Product.DoesNotExist:
             return DeleteProductMutation(ok=False)
 
-class Mutation(ObjectType):
+class Mutation(graphene.ObjectType):
     create_product = CreateProductMutation.Field()
     update_product = UpdateProductMutation.Field()
     delete_product = DeleteProductMutation.Field()
 
-class Query(ObjectType):
-    all_products = List(ProductType, search=String())
+class Query(graphene.ObjectType):
+    all_products = graphene.List(ProductType, search=graphene.String())
 
     def resolve_all_products(self, info, search=None):
         if search:

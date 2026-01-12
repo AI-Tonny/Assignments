@@ -1,0 +1,10 @@
+Скопіював з минулого дз apps '/core, /auth, /products', в 'products.schema.py' додав class ProductUpdateInput(graphene.
+InputObjectType) - це клас який використовується, для опису структури вхідних даних для оновлення Product,
+InputObjectType - клас для передачі складних об'єктів як аргументи Mutation, потім в мутацію class UpdateProductMutation
+(graphene.Mutation) в class Arguments прибираю всі параметри які були, та додаю один input = ProductUpdateInput
+(required=True), потім трохи коригую функцію def mutate(self, info, input) під input, і потім запускаю додаток
+результати команд є на фото 'create-product.png' та 'update-product.png'
+
+Для входу:
+login: admin
+password: 1234567890
