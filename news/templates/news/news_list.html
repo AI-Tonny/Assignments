@@ -1,0 +1,159 @@
+{% extends 'news/base.html' %}
+
+{% block title %}Всі новини{% endblock %}
+
+{% block extra_css %}
+<style>
+    .news-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: 2rem;
+        margin-top: 2rem;
+    }
+
+    .news-card {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        transition: transform 0.3s, box-shadow 0.3s;
+        cursor: pointer;
+    }
+
+    .news-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    }
+
+    .news-image {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+        background-color: #ecf0f1;
+    }
+
+    .news-content {
+        padding: 1.5rem;
+    }
+
+    .news-title {
+        font-size: 1.5rem;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+        color: #2c3e50;
+    }
+
+    .news-excerpt {
+        color: #666;
+        margin-bottom: 1rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .news-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.9rem;
+        color: #95a5a6;
+        border-top: 1px solid #ecf0f1;
+        padding-top: 1rem;
+    }
+
+    .news-author {
+        font-weight: 500;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: #666;
+    }
+
+    .empty-state h2 {
+        font-size: 2rem;
+        margin-bottom: 1rem;
+        color: #95a5a6;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="error-message"></div>
+<div id="loading" class="loading">Завантаження новин...</div>
+<div id="news-container" class="news-grid" style="display: none;"></div>
+<div id="empty-state" class="empty-state" style="display: none;">
+    <h2>📭 Новин поки немає</h2>
+    <p>Новини з'являться найближчим часом</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const GET_ALL_NEWS = `
+        query {
+            allNews {
+                id
+                title
+                content
+                imageUrl
+                createdAt
+                author {
+                    id
+                    username
+                }
+            }
+        }
+    `;
+
+    async function loadNews() {
+        const loading = document.getElementById('loading');
+        const container = document.getElementById('news-container');
+        const emptyState = document.getElementById('empty-state');
+        const errorMessage = document.getElementById('error-message');
+
+        try {
+            const data = await graphqlRequest(GET_ALL_NEWS);
+            const newsList = data.allNews;
+
+            loading.style.display = 'none';
+
+            if (newsList.length === 0) {
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            container.style.display = 'grid';
+            container.innerHTML = newsList.map(news => `
+                <div class="news-card" onclick="location.href='/news/${news.id}/'">
+                    ${news.imageUrl ?
+                        `<img src="${news.imageUrl}" alt="${news.title}" class="news-image" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Crect fill=%22%23ecf0f1%22 width=%22100%22 height=%22100%22/%3E%3Ctext fill=%22%2395a5a6%22 font-family=%22Arial%22 font-size=%2214%22 x=%2250%%22 y=%2250%%22 text-anchor=%22middle%22 dy=%22.3em%22%3EНемає зображення%3C/text%3E%3C/svg%3E'">`
+                        :
+                        `<div class="news-image" style="display: flex; align-items: center; justify-content: center; font-size: 3rem;">📰</div>`
+                    }
+                    <div class="news-content">
+                        <h2 class="news-title">${news.title}</h2>
+                        <p class="news-excerpt">${news.content}</p>
+                        <div class="news-meta">
+                            <span class="news-author">👤 ${news.author.username}</span>
+                            <span class="news-date">${formatDate(news.createdAt)}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+        } catch (error) {
+            loading.style.display = 'none';
+            errorMessage.innerHTML = `
+                <div class="alert alert-error">
+                    Помилка завантаження новин: ${error.message}
+                </div>
+            `;
+        }
+    }
+
+    loadNews();
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+Спочатку скопіював з минулого дз по 'GraphQL Graphene' apps '/core /auth /news', в 'core.schema.py' забрав схеми про
+Product, далі створив app /notifications 'python manage.py startapp notifications', в ній створив файл 'consumers.py'
+в середині файла пишу class NotificationConsumer(AsyncWebsocketConsumer) - для надсилання сповіщень у реальному часі
+через WebSockets, async def connect(self) - тут прив'язка користувача до певної кімнати, async def disconnect(self) -
+для відєнання користувача з кімнати, async def send_notification(self, event) - для надсилання повідомлення через
+WebSocket всім учасникам кімнати, потім створив файл 'routing.py' в середині нього налаштовую навігацію до Consumer
+NotificationConsumer.asasgi() - щоб сервер при підключені через endpoint розумів як обробляти підключення, відключення,
+та отримання повідомлення, потім створюю файл 'signals.py' в якому пишу @receiver(post_save, sender=News) - типу тригер
+який спрацьовує, або після створення або після оновлення News, в середині перевіряю чи це створення, та чи автор є
+is_superuser, якщо так то надсилаю всім користувачам кімнати 'global_notifications' цю новину, далі в 'core.settings.py'
+INSTALLED_APPS додаю daphne на початок - для правильної роботи Асинхронності ASGI-сервера, channels - для роботи з
+протоколами реального часу 'WebSocket', notifications - додаю app яка відповідає за сповіщення, в цьому файлі пишу
+налаштування для ASGI - ASGI_APPLICATION = "core.asgi.application", та CHANNEL_LAYERS, в 'core.asgi.py' - налаштовую
+маршрутизацію ASGI який розподіляє вхідний трафік, HTTP - до стандартного django, а WebSocket - до Channels,
+AuthMiddlewareStack - дозволяє отримати доступ до scope['user'], щоб потім ідентифікувати користувача всередині
+Consumer, URLRouter - підключає список ендпоінтів для WebSockets з 'notifications.routing.py' websocket_urlpatterns,
+також в 'notifications.apps.py' в налаштуваннях app через функцію def ready() import notifications.signals - підключив
+сигнали, потім в app /news написав /templates, в середині base.html підключив логікі для отримання повідомлень, також
+створив лічильник повідомлення, і при кожному отримані повідомлення додавав notificationCount++; зробив міграції
+застосував їх та запустив додаток та затестив

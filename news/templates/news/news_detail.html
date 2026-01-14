@@ -1,0 +1,149 @@
+{% extends 'news/base.html' %}
+
+{% block title %}Деталі новини{% endblock %}
+
+{% block extra_css %}
+<style>
+    .news-detail {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        max-width: 900px;
+        margin: 0 auto;
+    }
+
+    .news-detail-image {
+        width: 100%;
+        max-height: 500px;
+        object-fit: cover;
+        background-color: #ecf0f1;
+    }
+
+    .news-detail-content {
+        padding: 2rem;
+    }
+
+    .news-detail-title {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin-bottom: 1rem;
+        color: #2c3e50;
+    }
+
+    .news-detail-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem 0;
+        border-bottom: 2px solid #ecf0f1;
+        margin-bottom: 2rem;
+        color: #7f8c8d;
+    }
+
+    .news-detail-author {
+        font-size: 1.1rem;
+        font-weight: 500;
+    }
+
+    .news-detail-text {
+        font-size: 1.1rem;
+        line-height: 1.8;
+        color: #333;
+        white-space: pre-wrap;
+    }
+
+    .back-link {
+        display: inline-block;
+        margin-bottom: 1rem;
+        color: #3498db;
+        text-decoration: none;
+        font-weight: 500;
+    }
+
+    .back-link:hover {
+        text-decoration: underline;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<a href="{% url 'news:news_list' %}" class="back-link">← Назад до списку</a>
+
+<div id="error-message"></div>
+<div id="loading" class="loading">Завантаження новини...</div>
+<div id="news-detail" style="display: none;"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const newsId = {{ news_id }};
+
+    const GET_NEWS_QUERY = `
+        query {
+            allNews {
+                id
+                title
+                content
+                imageUrl
+                createdAt
+                author {
+                    id
+                    username
+                }
+            }
+        }
+    `;
+
+    async function loadNewsDetail() {
+        const loading = document.getElementById('loading');
+        const container = document.getElementById('news-detail');
+        const errorMessage = document.getElementById('error-message');
+
+        try {
+            const data = await graphqlRequest(GET_NEWS_QUERY);
+            const news = data.allNews.find(n => n.id === newsId.toString());
+
+            loading.style.display = 'none';
+
+            if (!news) {
+                errorMessage.innerHTML = `
+                    <div class="alert alert-error">
+                        Новину не знайдено
+                    </div>
+                `;
+                return;
+            }
+
+            container.style.display = 'block';
+            container.innerHTML = `
+                <div class="news-detail">
+                    ${news.imageUrl ?
+                        `<img src="${news.imageUrl}" alt="${news.title}" class="news-detail-image" onerror="this.style.display='none'">`
+                        :
+                        ''
+                    }
+                    <div class="news-detail-content">
+                        <h1 class="news-detail-title">${news.title}</h1>
+                        <div class="news-detail-meta">
+                            <span class="news-detail-author">👤 ${news.author.username}</span>
+                            <span class="news-detail-date">${formatDate(news.createdAt)}</span>
+                        </div>
+                        <div class="news-detail-text">${news.content}</div>
+                    </div>
+                </div>
+            `;
+
+        } catch (error) {
+            loading.style.display = 'none';
+            errorMessage.innerHTML = `
+                <div class="alert alert-error">
+                    Помилка завантаження новини: ${error.message}
+                </div>
+            `;
+        }
+    }
+
+    loadNewsDetail();
+</script>
+{% endblock %}
